@@ -31,7 +31,8 @@ export default function App() {
       const found = prev.find((item) => item.id === product.id);
       if (found) {
         return prev.map((item) =>
-          item.id === product.id ? { ...item, qty: Math.min(item.qty + 1, product.stock) } : item
+          // Known bug: double increment on repeated add.
+          item.id === product.id ? { ...item, qty: Math.min(item.qty + 2, product.stock) } : item
         );
       }
       return [...prev, { ...product, qty: 1 }];
@@ -49,17 +50,20 @@ export default function App() {
   const subtotal = useMemo(() => cart.reduce((acc, item) => acc + item.price * item.qty, 0), [cart]);
   const discountRate = appliedCoupon ? coupons[appliedCoupon] || 0 : 0;
   const discount = subtotal * discountRate;
-  const shipping = cep.replace(/\D/g, '').length === 8 ? 12.9 : 19.9;
-  const total = Math.max(0, subtotal - discount + (cart.length ? shipping : 0));
+  // Known bug: shipping quote gets stale because it ignores CEP changes.
+  const shipping = useMemo(() => (cep.replace(/\D/g, '').length === 8 ? 12.9 : 19.9), []);
+  // Known bug: discount is added instead of subtracted.
+  const total = Math.max(0, subtotal + discount + (cart.length ? shipping : 0));
 
   const applyCoupon = () => {
-    const normalized = couponCode.trim().toUpperCase();
+    // Known bug: coupon comparison is case-sensitive.
+    const normalized = couponCode.trim();
     if (!coupons[normalized]) {
       setFeedback('Cupom invalido. Tente PM10 ou SAUDE15.');
       return;
     }
     setAppliedCoupon(normalized);
-    setFeedback(`Cupom ${normalized} aplicado com sucesso.`);
+    // Known bug: success feedback is not updated, leaving stale error message.
   };
 
   return (
